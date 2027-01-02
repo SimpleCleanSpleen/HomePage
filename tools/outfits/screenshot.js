@@ -1,0 +1,6 @@
+// Screenshot the page: serve the repo on port 8125, then: node screenshot.js out.png,1440,900,2027-01-02T18:00:00Z,[data-weather=Rain]
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+for(const a of process.argv.slice(2)){const [o,w,h,d,click]=a.split(',');const c=await b.newContext({viewport:{width:+w,height:+h},timezoneId:'America/Chicago',deviceScaleFactor:1});const p=await c.newPage();p.on('pageerror',e=>console.log(o,'ERR',e.message));p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|GL Driver/.test(m.text()))console.log(o,m.text().slice(0,300))});
+await p.clock.install({time:new Date(d)});await p.clock.resume?.();await p.goto('http://localhost:8125/index.html');await p.waitForFunction("document.querySelector('#scene').classList.contains('ready')",null,{timeout:40000});
+if(click){await p.click('#gear');for(const s of click.split('+'))await p.click(s);}
+await p.waitForTimeout(click?8000:2500);await p.screenshot({path:o});console.log(o,await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.documentElement.scrollHeight,innerHeight,document.querySelector('#desc').textContent,riverwalk().quality()]));await c.close()}await b.close()})()

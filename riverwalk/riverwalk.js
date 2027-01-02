@@ -95,7 +95,7 @@ const weathered = (m, WX, settle = 1) => { const prev = m.onBeforeCompile, key =
     ${settle < .9 && settle > .5 ? `{vec2 pq=vec2(vW.x+uScroll,vW.z);float pud=smoothstep(.62-.22*uWet,.72-.18*uWet,fbm(pq*vec2(.55,.9)+3.))*uWet;float fr=pow(1.-max(dot(normalize(vViewPosition),normal),0.),2.5);totalEmissiveRadiance+=uSkyH*(pud*.75+.18*uWet)*fr*(1.-sn);diffuseColor.rgb*=1.-.45*pud;}` : ''}`);
 }; m.customProgramCacheKey = () => key + '|wx' + settle; m.needsUpdate = true; };
 /* ---------- scene ---------- */
-export async function createRiverwalk(canvas, { walkers, now = () => new Date(), reducedMotion = false, hold = 16, move = 6 } = {}) {
+export async function createRiverwalk(canvas, { walkers, now = () => new Date(), reducedMotion = false, hold = 16, move = 6, onNight = () => {} } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -321,12 +321,13 @@ export async function createRiverwalk(canvas, { walkers, now = () => new Date(),
   };
 
   /* lighting for the current time */
-  const tmpC = new T.Color(), fallC = new T.Color(); let baseHemi = 1;
+  const tmpC = new T.Color(), fallC = new T.Color(); let baseHemi = 1, wasNight = null;
   const relight = date => {
     const { alt, morning } = sunAltAz(date), [, z, m, h, sc, si, as, ag, ai] = palette(alt), night = smooth(-2, -10, alt);
     const w = wx.cur, gr = w.grey, lum = c => c.r * .25 + c.g * .65 + c.b * .1, L = (lum(z) * .25 + lum(m) * .35 + lum(h) * .4) * lerp(w.dark, 1.5, night), over = (c, k) => c.lerp(tmpC.setRGB(L * k * .93, L * k * .99, L * k * 1.1), gr * .94);
     over(z, .62); over(m, .85); over(h, 1.08); sc.lerp(tmpC.setRGB(.85, .9, 1), gr * .7); as.lerp(tmpC.setRGB(.8, .86, .95), gr * .6 * (1 - night));
-    U.cover.value = w.cover; U.grey.value = gr; WX.snow.value = w.ground; WX.wet.value = w.wet; blooms.forEach(b => b.visible = w.ground < .5);
+    if ((alt < -1) !== wasNight) onNight(wasNight = alt < -1);
+    U.cover.value = w.cover; U.grey.value = gr; WX.snow.value = w.ground; WX.wet.value = w.wet; blooms.forEach(b => b.visible = w.ground < .25);
     U.z.value.copy(z); U.m.value.copy(m); U.h.value.copy(h); U.night.value = night; U.sunC.value.copy(sc).multiplyScalar(lerp(1, .6, night) * (1 - gr * .88));
     const e = (night > .5 ? 32 : Math.max(alt, 1.5)) * Math.PI / 180, az = night > .5 ? -2.45 : lerp(morning ? -2.1 : -2.55, morning ? -.9 : -1.2, smooth(0, 45, alt)); // azimuth is staged so light rakes across the river side
     U.sunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e));
@@ -353,9 +354,15 @@ export async function createRiverwalk(canvas, { walkers, now = () => new Date(),
     place(); holdHands(); camera(T0); sky.position.copy(cam.position); renderer.render(scene, cam);
   };
   let wasMoving = true, forcedDate = null, litDate = null, raf = 0, prev = 0;
-  const loop = t => { raf = requestAnimationFrame(loop); step(prev ? (t - prev) / 1000 : 0); prev = t; };
+  // If a device can't keep up, draw fewer pixels, then drop shadow updates, until it can.
+  let slow = 0, seen = 0, level = 0; const ratio = renderer.getPixelRatio();
+  const pace = ms => {
+    if (ms > 1500 || ++seen < 12) return; slow = lerp(slow || ms, ms, .06); if (seen < 45 || slow < 30 || level > 3) return;
+    level++; seen = 0; slow = 0; if (level < 4) { renderer.setPixelRatio(ratio * [1, .75, .55, .42][level]); resize(); } else renderer.shadowMap.autoUpdate = false;
+  };
+  const loop = t => { raf = requestAnimationFrame(loop); if (prev) pace(t - prev); step(prev ? (t - prev) / 1000 : 0); prev = t; };
   return {
     start() { if (!raf) { prev = 0; raf = requestAnimationFrame(loop); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
-    step, setWalkers, setWeather(text, instant) { wx.set(text, instant); wasMoving = true; }, setDate(d) { forcedDate = d; }, setShot(i) { forced = i; }, HAND, handInfo() { return arms.map(a => ['up','lo','hand'].map(k => a[k].getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(3)))).concat([joint.toArray().map(v => +v.toFixed(3))]); }, closeup(n) { SHOTS.push({ n, p: n === 'c1' ? [2.6, 1.15, .9] : [2.9, 1.1, -.1], t: [0, .95, 0], f: 34 }); forced = SHOTS.length - 1; }, setSpeed(s) { speed = s; }, getSpeed: () => speed, seek(t) { T0 = t; lastLight = -1e9; dist = t * speed; mixers.forEach((m, i) => m.setTime(t)); }, shots: SHOTS.map(s => s.n), info: () => renderer.info.render,
+    step, setWalkers, setWeather(text, instant) { wx.set(text, instant); wasMoving = true; }, setDate(d) { forcedDate = d; }, setShot(i) { forced = i; }, setSpeed(s) { speed = s; }, quality: () => level, getSpeed: () => speed, seek(t) { T0 = t; lastLight = -1e9; dist = t * speed; mixers.forEach((m, i) => m.setTime(t)); }, shots: SHOTS.map(s => s.n), info: () => renderer.info.render,
   };
 }

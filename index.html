@@ -1,809 +1,214 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lazy's Vintage Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
-    
-    <style>
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #1a1a1a;
-            font-family: 'Special Elite', 'Courier New', Courier, monospace;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lazy's Riverwalk</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Materials come from the walk itself: limestone rail posts, brick edging, black iron, river, lamplight. */
+:root { --iron: #23282c; --stone: #e4dac7; --stone-deep: #cfc2ab; --ink: #2a2624; --brick: #96503c; --lamp: #f6bd6a; --tile: #f6f0e4; }
+:root[data-sky=night] { --stone: #1d2733; --stone-deep: #2b3848; --ink: #e6e0d3; --tile: #e9e2d4; --brick: #6f3d30; }
+* { box-sizing: border-box; }
+html { background: var(--stone); }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--stone); color: var(--ink); font: 16px/1.3 'National Park', 'Trebuchet MS', sans-serif; transition: background 2s, color 2s; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 
-        /* Vintage Film Grain Overlay */
-        body::after {
-            content: "";
-            position: fixed;
-            top: 0; left: 0; width: 100vw; height: 100vh;
-            background-image: url('https://www.transparenttextures.com/patterns/stardust.png');
-            opacity: 0.35;
-            pointer-events: none;
-            z-index: 9999;
-            animation: filmGrain 8s steps(10) infinite;
-        }
+#stage { position: relative; flex: 1 0 56dvh; min-height: 300px; overflow: hidden; background: #a9c6dc url(riverwalk/poster-day.jpg) center / cover; }
+[data-sky=night] #stage { background: #0c1630 url(riverwalk/poster-night.jpg) center / cover; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s; }
+#scene.ready { opacity: 1; }
 
-        @keyframes filmGrain {
-            0%, 100% { background-position: 0 0; }
-            50% { background-position: 10px 10px; }
-        }
+#sign { position: absolute; top: 20px; right: 20px; padding: 12px 18px 14px; border-radius: 6px; background: rgb(35 40 44 / .82); color: #f6f0e4; text-align: right; }
+#time { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#temp { font-size: 52px; font-weight: 700; line-height: 1; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+#desc { font-size: 17px; }
+#note { font-size: 14px; color: var(--lamp); }
+#note:empty { display: none; }
 
-        #dashboard-container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-start;
-            align-items: center;
-        }
+#settings { position: absolute; right: 20px; bottom: 20px; }
+#gear { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(35 40 44 / .82); color: #f6f0e4; }
+#gear:hover { background: var(--iron); }
+#menu { position: absolute; right: 56px; bottom: 0; width: min(348px, 100vw - 80px); max-height: calc(56dvh - 40px); overflow-y: auto; padding: 12px 14px 14px; border-radius: 6px; z-index: 1; background: var(--iron); color: #f6f0e4; }
+#menu[hidden] { display: none; }
+#menu h3 { margin: 10px 0 5px; font-size: 15px; font-weight: 600; }
+#menu h3:first-child { margin-top: 0; }
+#menu div { display: flex; flex-wrap: wrap; gap: 6px; }
+#menu button { min-height: 34px; padding: 3px 10px; border: 0; border-radius: 4px; background: #3b4349; color: inherit; font-size: 15px; }
+#menu button:hover { background: #4d575e; }
+#menu button[aria-pressed=true] { background: var(--lamp); color: #2a2624; }
+#menu .live { width: 100%; margin-top: 14px; background: var(--brick); }
+#menu .live:hover { background: #ab5f49; }
 
-        #stage {
-            position: relative;
-            width: 100%;
-            height: 55vh; 
-            overflow: hidden;
-            background: #111;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            box-shadow: inset 0 -15px 40px rgba(0,0,0,0.9);
-            border-bottom: 6px solid #000;
-        }
+/* The dock is the walk's edge seen head-on: a course of brick, then limestone. */
+#dock { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 44px; padding: 22px max(24px, (100% - 1320px) / 2) 24px; border-top: 12px solid; border-image: repeating-linear-gradient(90deg, var(--brick) 0 46px, var(--stone-deep) 46px 49px) 12; }
+.group h2 { margin: 0 0 8px 11px; font-size: 16px; font-weight: 700; }
+.group ul { display: grid; grid-template-columns: repeat(var(--n), 74px); gap: 4px 2px; margin: 0; padding: 0; list-style: none; }
+.group a { display: grid; justify-items: center; gap: 5px; padding: 4px 0; border-radius: 8px; color: inherit; text-decoration: none; text-align: center; font-size: 14px; line-height: 1.15; }
+.group img { width: 50px; height: 50px; object-fit: cover; border-radius: 11px; background: var(--tile); transition: transform .18s; }
+.group a:hover img { transform: translateY(-3px); }
+.group a:hover span { text-decoration: underline; text-underline-offset: 3px; }
 
-        #background-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-size: cover; 
-            background-repeat: no-repeat;
-            background-position: center center;
-            transition: background-image 1s ease-in-out;
-            z-index: 1;
-            animation: jostle 20s ease-in-out infinite;
-            filter: grayscale(80%) sepia(40%) contrast(120%) brightness(90%);
-        }
-
-        @keyframes jostle {
-            0%, 100% { transform: scale(1.02) translate(0, 0); }
-            50% { transform: scale(1.02) translate(-2px, 2px); }
-        }
-        
-        #particle-canvas {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            z-index: 2; pointer-events: none;
-        }
-
-        #weather-overlay-layer {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            z-index: 3; pointer-events: none;
-        }
-
-        .floating-overlay {
-            position: absolute;
-            filter: drop-shadow(8px 8px 0px rgba(0,0,0,0.5)) grayscale(20%) sepia(30%);
-            will-change: transform;
-        }
-
-        #character-layer {
-            position: absolute;
-            bottom: 6%; 
-            left: 5%; 
-            z-index: 4;
-            transition: all 0.5s ease-in-out;
-            pointer-events: none;
-        }
-
-        #characters {
-            height: 30vh; 
-            filter: drop-shadow(10px 10px 0px rgba(0,0,0,0.5)) grayscale(20%) sepia(30%);
-            animation: bounce 2.5s ease-in-out infinite;
-        }
-
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-12px); }
-        }
-
-        #fog-layer {
-            position: absolute;
-            top: 0; left: 0; width: 300%; height: 100%;
-            background: 
-                radial-gradient(ellipse at 10% 50%, rgba(200, 200, 200, 0.3) 0%, transparent 60%),
-                radial-gradient(ellipse at 50% 60%, rgba(200, 200, 200, 0.4) 0%, transparent 70%),
-                radial-gradient(ellipse at 80% 40%, rgba(200, 200, 200, 0.2) 0%, transparent 50%),
-                radial-gradient(ellipse at 30% 70%, rgba(200, 200, 200, 0.3) 0%, transparent 60%),
-                radial-gradient(ellipse at 70% 30%, rgba(200, 200, 200, 0.4) 0%, transparent 70%);
-            background-size: 50% 100%, 40% 80%, 60% 120%, 45% 90%, 55% 110%;
-            opacity: 0; z-index: 5; pointer-events: none; 
-            transition: opacity 3s ease-in-out;
-            animation: fogDrift 45s linear infinite;
-            filter: blur(15px);
-        }
-
-        @keyframes fogDrift {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-33.33%); }
-        }
-
-        #info-plaque {
-            position: absolute;
-            top: clamp(10px, 2.5vh, 25px); right: clamp(10px, 1.5vw, 25px);
-            background: #e6dfcc;
-            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
-            color: #1a1a1a;
-            padding: clamp(6px, 1.4vh, 15px) clamp(12px, 1.8vw, 30px);
-            border: 5px solid #000;
-            border-radius: 15px;
-            z-index: 30;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            text-align: center;
-            box-shadow: 8px 8px 0px rgba(0,0,0,0.6);
-            display: flex; flex-direction: column; gap: 5px;
-            transform: rotate(2deg);
-        }
-
-        #time-display { font-size: clamp(12px, min(1.2vw, 2.2vh), 20px); font-weight: bold; border-bottom: 3px dashed #000; padding-bottom: 8px; margin-bottom: 5px; }
-        #temp-display { font-size: clamp(22px, min(2.6vw, 4.6vh), 42px); font-weight: bold; letter-spacing: -2px; }
-        #desc-display { font-size: clamp(11px, min(1vw, 1.8vh), 16px); font-weight: bold; }
-        .error-box { color: #cc0000; font-size: 12px; margin-top: 5px; font-weight: bold; }
-
-        /* Links Dock - Grouped Layout */
-        #links-dock {
-            position: fixed;
-            bottom: 0; z-index: 20; width: 100%; height: 45vh; 
-            background: rgba(25, 25, 25, 0.95);
-            background-image: url('https://www.transparenttextures.com/patterns/old-wall.png');
-            backdrop-filter: blur(10px);
-            border-top: 6px solid #000;
-            display: flex; flex-direction: column; align-items: center; 
-            overflow-y: auto; overflow-x: hidden;
-            padding: 2vh 2vw; box-sizing: border-box;
-            box-shadow: inset 0 20px 30px -10px rgba(0,0,0,0.9);
-            gap: 6px;
-        }
-
-        #links-dock::-webkit-scrollbar { width: 16px; }
-        #links-dock::-webkit-scrollbar-track { background: #1a1a1a; border-left: 3px solid #000; }
-        #links-dock::-webkit-scrollbar-thumb { background: #333; border: 3px solid #000; border-radius: 8px;}
-        #links-dock::-webkit-scrollbar-thumb:hover { background: #555; }
-
-        .dock-group {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 15px;
-            padding: 8px;
-            border: 3px dashed transparent;
-            background: transparent;
-            position: relative;
-            width: 100%;
-        }
-
-        .group-label {
-            display: none;
-            position: absolute;
-            top: -15px;
-            left: 30px;
-            background: #1a1a1a;
-            color: #e0d5c1;
-            padding: 0 10px;
-            font-size: 18px;
-            font-weight: bold;
-            border: 2px solid #444;
-            border-radius: 5px;
-            letter-spacing: 2px;
-        }
-
-        /* Group order: Homelab, Media, AI on top; Google, Proton, Misc below */
-        .group-homelab { order: 1; }
-        .group-media { order: 2; }
-        .group-ai { order: 3; }
-        .group-google { order: 4; }
-        .group-proton { order: 5; }
-        .group-misc { order: 6; }
-
-        /* Layout for large screens */
-        @media (min-width: 1024px) {
-            #links-dock {
-                flex-direction: row;
-                flex-wrap: wrap; 
-                align-items: flex-start;
-                align-content: flex-start;
-                align-content: safe center; /* never push the top row out of scroll reach */
-                justify-content: center;
-                row-gap: 3vh;
-                column-gap: 2vw;
-            }
-            .dock-group {
-                border-color: #444;
-                background: rgba(0,0,0,0.2);
-                border-radius: 15px;
-                padding: 2.5vh 1.5vw 1.5vh;
-                width: auto;
-                gap: 1vw;
-            }
-            .group-label {
-                display: block;
-                top: -12px;
-                font-size: clamp(12px, 1.2vw, 16px);
-            }
-        }
-
-        /* Uniform Icon Buttons */
-        .app-link {
-            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            flex-shrink: 0; position: relative;
-            background: #e6dfcc; /* Unified cream background */
-            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
-            border-radius: 16px; 
-            border: 4px solid #000; 
-            padding: 0; /* Removing padding forces the images to exact edges */
-            width: clamp(44px, min(4vw, 8vh), 80px); /* Strict uniform container width, capped by screen height */
-            height: clamp(44px, min(4vw, 8vh), 80px); /* Strict uniform container height */
-            box-shadow: 6px 6px 0px rgba(0,0,0,0.5);
-            display: flex; justify-content: center; align-items: center;
-            text-decoration: none;
-            overflow: hidden; /* Clips odd edges for perfect uniformity */
-        }
-
-        .app-link::after {
-            content: attr(data-title);
-            position: absolute;
-            top: 50%; left: 50%; transform: translate(-50%, -50%);
-            color: #000; font-size: clamp(11px, 1vw, 16px); font-weight: bold;
-            text-shadow: none; opacity: 0; transition: opacity 0.3s ease;
-            pointer-events: none; text-align: center; width: 90%;
-            word-wrap: break-word; line-height: 1.2;
-            z-index: 2;
-        }
-
-        .app-link:hover { transform: scale(1.1) translateY(-5px); box-shadow: 10px 10px 0px rgba(0,0,0,0.6); }
-        .app-link:hover::after { opacity: 1; }
-        .app-link:hover .app-icon { opacity: 0.15; filter: grayscale(100%); transform: scale(0.9); }
-        
-        .app-icon { 
-            width: 100%; 
-            height: 100%; 
-            object-fit: cover; /* Stretches/crops every image to fill the square identically */
-            transform: scale(1.1); /* Slight zoom crops out baked-in white borders on some PNGs */
-            transition: all 0.3s ease; 
-        }
-
-        #debug-container {
-            position: absolute;
-            bottom: clamp(10px, 2.5vh, 25px);
-            right: clamp(10px, 1.5vw, 25px);
-            z-index: 1000;
-            pointer-events: auto;
-        }
-
-        /* Opens to the LEFT of the gear and is capped to the stage height (55vh), so it can
-           never run off the top of the scene; scrolls internally on short screens. */
-        #debug-menu {
-            display: none;
-            position: absolute;
-            right: calc(100% + 12px);
-            bottom: 0;
-            width: clamp(220px, 20vw, 300px);
-            max-height: calc(55vh - 2 * clamp(10px, 2.5vh, 25px));
-            overflow-y: auto;
-            box-sizing: border-box;
-            background: #e6dfcc;
-            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
-            border: 4px solid #000;
-            border-radius: 12px;
-            padding: clamp(8px, 1.2vh, 14px);
-            box-shadow: 8px 8px 0px rgba(0,0,0,0.6);
-        }
-        #debug-menu.open { display: block; }
-
-        #debug-menu h3 {
-            margin: 0 0 6px 0; border-bottom: 2px dashed #000; padding-bottom: 3px;
-            text-align: center; font-size: clamp(11px, min(1vw, 1.8vh), 15px); letter-spacing: 1px;
-        }
-        #debug-menu h3:not(:first-child) { margin-top: 10px; }
-        .debug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-        #debug-menu button {
-            display: block; width: 100%; margin: 0; padding: clamp(3px, 0.6vh, 6px) 4px;
-            background: #fff; border: 2px solid #000; font-family: 'Special Elite', monospace;
-            font-size: clamp(10px, min(0.8vw, 1.5vh), 13px);
-            font-weight: bold; cursor: pointer; transition: 0.2s; border-radius: 4px;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        #debug-menu button:hover { background: #1a1a1a; color: #fff; box-shadow: 3px 3px 0px rgba(0,0,0,0.4); }
-        #debug-menu button.active { background: #1a1a1a; color: #f4eedd; }
-
-        .debug-resume { background: #d9534f !important; color: #fff; border-color: #000 !important; margin-top: 10px !important; }
-        .debug-resume:hover { background: #c9302c !important; }
-
-        #debug-gear {
-            width: clamp(36px, min(3vw, 6vh), 50px); height: clamp(36px, min(3vw, 6vh), 50px);
-            background: #e6dfcc; border: 4px solid #000;
-            border-radius: 50%; display: flex; justify-content: center; align-items: center;
-            font-size: clamp(20px, min(1.7vw, 3.4vh), 28px); cursor: pointer; box-shadow: 6px 6px 0px rgba(0,0,0,0.6);
-            transition: transform 0.3s ease;
-        }
-        #debug-gear:hover { transform: rotate(45deg) scale(1.1); }
-    </style>
+@media (max-height: 800px) and (min-width: 1100px) { #dock { gap: 10px 40px; padding-block: 12px; } .group h2 { margin-bottom: 3px; } .group img { width: 44px; height: 44px; } }
+@media (max-width: 1099px) { #stage { flex-basis: 48dvh; } .group { width: 100%; max-width: 620px; } .group ul { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); } .group h2 { margin-left: 8px; } #dock { gap: 16px; padding-inline: 12px; } #menu { max-height: calc(48dvh - 40px); } }
+@media (max-width: 600px) { #sign { top: 12px; right: 12px; padding: 8px 12px 9px; } #temp { font-size: 36px; } #time, #desc { font-size: 15px; } #settings { right: 12px; bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
 </head>
 <body>
-    <div id="dashboard-container">
-        
-        <div id="stage">
-            <div id="background-layer"></div>
-            <canvas id="particle-canvas"></canvas>
-            <div id="weather-overlay-layer"></div>
-            
-            <div id="character-layer">
-                <img id="characters" src="" alt="Characters">
-            </div>
-            
-            <div id="fog-layer"></div>
-
-            <div id="info-plaque">
-                <div id="time-display">--:--:--</div>
-                <div id="temp-display">WAITING...</div>
-                <div id="desc-display">---</div>
-                <div id="error-display" class="error-box"></div>
-            </div>
-
-            <div id="debug-container">
-                <div id="debug-menu">
-                    <h3>Art Style</h3>
-                    <div class="debug-grid">
-                        <button id="art-classic" onclick="setArtStyle('classic')">🖼️ Classic</button>
-                        <button id="art-redrawn" onclick="setArtStyle('redrawn')">✏️ Redrawn</button>
-                    </div>
-                    <h3>Temperature</h3>
-                    <div class="debug-grid">
-                        <button onclick="forceWeather(85, 'clear')">☀️ Heat 85°</button>
-                        <button onclick="forceWeather(75, 'clear')">⛅ Warm 75°</button>
-                        <button onclick="forceWeather(65, 'clear')">☁️ Mild 65°</button>
-                        <button onclick="forceWeather(45, 'clear')">🧥 Chilly 45°</button>
-                        <button onclick="forceWeather(20, 'clear')">🥶 Freeze 20°</button>
-                    </div>
-                    <h3>Weather</h3>
-                    <div class="debug-grid">
-                        <button onclick="forceWeather(50, 'rain')">🌧️ Rain</button>
-                        <button onclick="forceWeather(25, 'snow')">❄️ Snow</button>
-                        <button onclick="forceWeather(40, 'hail')">🧊 Hail</button>
-                        <button onclick="forceWeather(55, 'fog')">🌫️ Fog</button>
-                        <button onclick="forceWeather(70, 'tornado')">🌪️ Tornado</button>
-                    </div>
-                    <button class="debug-resume" onclick="resumeLiveWeather()">🔄 Resume Live</button>
-                </div>
-                <div id="debug-gear" onclick="toggleDebugMenu()" title="Settings">⚙️</div>
-            </div>
-        </div>
-
-        <div id="links-dock">
-            
-            <div class="dock-group group-google">
-                <div class="group-label">GOOGLE SERVICES</div>
-                <a href="https://mail.google.com" target="_blank" class="app-link" data-title="Gmail"><img src="gmail.svg" alt="Gmail" class="app-icon"></a>
-                <a href="https://youtube.com" target="_blank" class="app-link" data-title="YouTube"><img src="youtube.svg" alt="YouTube" class="app-icon"></a>
-                <a href="https://drive.google.com" target="_blank" class="app-link" data-title="Drive"><img src="googleDrive.svg" alt="Drive" class="app-icon"></a>
-                <a href="https://calendar.google.com" target="_blank" class="app-link" data-title="Calendar"><img src="googleCalendar.svg" alt="Calendar" class="app-icon"></a>
-                <a href="https://messages.google.com" target="_blank" class="app-link" data-title="Messages"><img src="messages.svg" alt="Messages" class="app-icon"></a>
-                <a href="https://keep.google.com" target="_blank" class="app-link" data-title="Keep"><img src="Keep.svg" alt="Keep" class="app-icon"></a>
-                <a href="https://www.google.com/android/find" target="_blank" class="app-link" data-title="Find Device"><img src="findMyAndroid.svg" alt="Find Device" class="app-icon"></a>
-            </div>
-
-            <div class="dock-group group-proton">
-                <div class="group-label">PROTON SERVICES</div>
-                <a href="https://mail.proton.me" target="_blank" class="app-link" data-title="ProtonMail"><img src="protonMail.svg" alt="ProtonMail" class="app-icon"></a>
-                <a href="https://drive.proton.me" target="_blank" class="app-link" data-title="ProtonDrive"><img src="protonDrive.svg" alt="ProtonDrive" class="app-icon"></a>
-                <a href="https://calendar.proton.me" target="_blank" class="app-link" data-title="ProtonCalendar"><img src="protonCalendar.svg" alt="ProtonCalendar" class="app-icon"></a>
-            </div>
-
-            <div class="dock-group group-homelab">
-                <div class="group-label">HOMELAB</div>
-                <a href="https://192.168.40.149:9443/#!/home" target="_blank" class="app-link" data-title="Portainer"><img src="portainer.svg" alt="Portainer" class="app-icon"></a>
-                <a href="http://192.168.40.149:5678" target="_blank" class="app-link" data-title="n8n"><img src="n8n.svg" alt="n8n" class="app-icon"></a>
-                <a href="http://192.168.40.149:3001" target="_blank" class="app-link" data-title="Uptime Kuma"><img src="uptimeKuma.svg" alt="Uptime Kuma" class="app-icon"></a>
-            </div>
-
-            <div class="dock-group group-media">
-                <div class="group-label">MEDIA</div>
-                <a href="http://192.168.40.149:8096" target="_blank" class="app-link" data-title="Jellyfin"><img src="Jellyfin.svg" alt="Jellyfin" class="app-icon"></a>
-                <a href="http://192.168.40.149:3579" target="_blank" class="app-link" data-title="Ombi"><img src="ombi.svg" alt="Ombi" class="app-icon"></a>
-                <a href="http://192.168.40.149:8686" target="_blank" class="app-link" data-title="Lidarr"><img src="lidarr.svg" alt="Lidarr" class="app-icon"></a>
-                <a href="http://192.168.40.149:3030" target="_blank" class="app-link" data-title="Lidarr Requester"><img src="lidarrRequester.svg" alt="Lidarr Requester" class="app-icon"></a>
-                <a href="http://192.168.40.149:9696" target="_blank" class="app-link" data-title="Prowlarr"><img src="prowlarr.svg" alt="Prowlarr" class="app-icon"></a>
-                <a href="http://192.168.40.149:6500" target="_blank" class="app-link" data-title="RDT Client"><img src="rdtClient.svg" alt="RDT Client" class="app-icon"></a>
-                <a href="https://web.stremio.com" target="_blank" class="app-link" data-title="Stremio"><img src="stremio.svg" alt="Stremio" class="app-icon"></a>
-            </div>
-
-            <div class="dock-group group-ai">
-                <div class="group-label">AI</div>
-                <a href="https://claude.ai" target="_blank" class="app-link" data-title="Claude"><img src="claude.svg" alt="Claude" class="app-icon"></a>
-                <a href="https://gemini.google.com" target="_blank" class="app-link" data-title="Gemini"><img src="gemini.svg" alt="Gemini" class="app-icon"></a>
-                <a href="https://chat.deepseek.com" target="_blank" class="app-link" data-title="DeepSeek"><img src="deepSeek.svg" alt="DeepSeek" class="app-icon"></a>
-                <a href="http://192.168.40.149:3000" target="_blank" class="app-link" data-title="Local AI"><img src="llm.svg" alt="Local AI" class="app-icon"></a>
-            </div>
-
-            <div class="dock-group group-misc">
-                <div class="group-label">MISC</div>
-                <a href="https://www.cheapshark.com" target="_blank" class="app-link" data-title="CheapShark"><img src="cheapShark.svg" alt="CheapShark" class="app-icon"></a>
-                <a href="https://www.photopea.com" target="_blank" class="app-link" data-title="PhotoPea"><img src="photoPea.svg" alt="PhotoPea" class="app-icon"></a>
-                <a href="https://lemmy.world" target="_blank" class="app-link" data-title="Lemmy"><img src="lemmy.svg" alt="Lemmy" class="app-icon"></a>
-            </div>
-
-        </div>
+  <main id="stage">
+    <canvas id="scene" role="img" aria-label="Two people walking hand in hand on the Cumberland riverwalk"></canvas>
+    <div id="sign">
+      <div id="time"></div>
+      <div id="temp">--°</div>
+      <div id="desc">Checking the weather</div>
+      <div id="note" role="status"></div>
     </div>
+    <div id="settings">
+      <div id="menu" hidden>
+        <h3>Try a temperature</h3>
+        <div data-kind="temp"><button data-temp="85">85°</button><button data-temp="75">75°</button><button data-temp="65">65°</button><button data-temp="45">45°</button><button data-temp="20">20°</button></div>
+        <h3>Try the weather</h3>
+        <div data-kind="weather"><button data-weather="Clear">Clear</button><button data-weather="Cloudy">Cloudy</button><button data-weather="Rain" data-at="50">Rain</button><button data-weather="Thunderstorm" data-at="65">Storm</button><button data-weather="Snow" data-at="25">Snow</button><button data-weather="Hail" data-at="40">Hail</button><button data-weather="Fog" data-at="55">Fog</button><button data-weather="Tornado" data-at="70">Tornado</button></div>
+        <h3>Try a time of day</h3>
+        <div data-kind="hour"><button data-hour="6.9">Sunrise</button><button data-hour="12">Noon</button><button data-hour="16.4">Sunset</button><button data-hour="21">Night</button></div>
+        <button class="live">Back to live</button>
+      </div>
+      <button id="gear" aria-label="Settings" aria-expanded="false" aria-controls="menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    </div>
+  </main>
 
-    <script>
-        const ASSET_SETS = {
-            classic: {
-                bgFreezing: "Background_35-59°F (Chilly).jpeg",
-                bgChilly: "Background_35-59°F (Chilly).jpeg",
-                bgMild: "Background_60-69°F (Mild).jpeg",
-                bgWarm: "Background_70-79°F (Warm).jpg",
-                bgHeatwave: "Background_80°F+ (Heatwave).png",
-                charFreezing: "Character Sprite_35°F (Freezing).png",
-                charChilly: "Character Sprite_35-59°F (Chilly).png",
-                charMild: "Character Sprite_60-69°F (Mild).png",
-                charWarm: "Character Sprite_70-79°F (Warm).png",
-                charHeatwave: "Character Sprite_80°F+ (Heatwave).png",
-                overlayRain: "Weather Overlay_Rain.png",
-                overlaySnow: "Weather Overlay_Snow.png",
-                overlayHail: "Weather Overlay_Hail.png",
-                overlayTornado: "Weather Overlay_Tornado.png"
-            },
-            // Hand-drawn SVG set — regenerate with: python3 tools/draw_v2.py
-            redrawn: {
-                bgFreezing: "assets/v2/bg-freezing.svg",
-                bgChilly: "assets/v2/bg-chilly.svg",
-                bgMild: "assets/v2/bg-mild.svg",
-                bgWarm: "assets/v2/bg-warm.svg",
-                bgHeatwave: "assets/v2/bg-heatwave.svg",
-                charFreezing: "assets/v2/char-freezing.svg",
-                charChilly: "assets/v2/char-chilly.svg",
-                charMild: "assets/v2/char-mild.svg",
-                charWarm: "assets/v2/char-warm.svg",
-                charHeatwave: "assets/v2/char-heatwave.svg",
-                overlayRain: "assets/v2/overlay-rain.svg",
-                overlaySnow: "assets/v2/overlay-snow.svg",
-                overlayHail: "assets/v2/overlay-hail.svg",
-                overlayTornado: "assets/v2/overlay-tornado.svg"
-            }
-        };
+  <nav id="dock" aria-label="Apps">
+    <section class="group" style="--n:3">
+      <h2>Homelab</h2>
+      <ul>
+        <li><a href="https://192.168.40.149:9443/#!/home" target="_blank" rel="noopener" title="Portainer"><img src="portainer.svg" alt="" width="48" height="48"><span>Portainer</span></a></li>
+        <li><a href="http://192.168.40.149:5678" target="_blank" rel="noopener" title="n8n"><img src="n8n.svg" alt="" width="48" height="48"><span>n8n</span></a></li>
+        <li><a href="http://192.168.40.149:3001" target="_blank" rel="noopener" title="Uptime Kuma"><img src="uptimeKuma.svg" alt="" width="48" height="48"><span>Uptime Kuma</span></a></li>
+      </ul>
+    </section>
+    <section class="group" style="--n:7">
+      <h2>Media</h2>
+      <ul>
+        <li><a href="http://192.168.40.149:8096" target="_blank" rel="noopener" title="Jellyfin"><img src="Jellyfin.svg" alt="" width="48" height="48"><span>Jellyfin</span></a></li>
+        <li><a href="http://192.168.40.149:3579" target="_blank" rel="noopener" title="Ombi"><img src="ombi.svg" alt="" width="48" height="48"><span>Ombi</span></a></li>
+        <li><a href="http://192.168.40.149:8686" target="_blank" rel="noopener" title="Lidarr"><img src="lidarr.svg" alt="" width="48" height="48"><span>Lidarr</span></a></li>
+        <li><a href="http://192.168.40.149:3030" target="_blank" rel="noopener" title="Lidarr Requester"><img src="lidarrRequester.svg" alt="" width="48" height="48"><span>Requester</span></a></li>
+        <li><a href="http://192.168.40.149:9696" target="_blank" rel="noopener" title="Prowlarr"><img src="prowlarr.svg" alt="" width="48" height="48"><span>Prowlarr</span></a></li>
+        <li><a href="http://192.168.40.149:6500" target="_blank" rel="noopener" title="RDT Client"><img src="rdtClient.svg" alt="" width="48" height="48"><span>RDT Client</span></a></li>
+        <li><a href="https://web.stremio.com" target="_blank" rel="noopener" title="Stremio"><img src="stremio.svg" alt="" width="48" height="48"><span>Stremio</span></a></li>
+      </ul>
+    </section>
+    <section class="group" style="--n:4">
+      <h2>AI</h2>
+      <ul>
+        <li><a href="https://claude.ai" target="_blank" rel="noopener" title="Claude"><img src="claude.svg" alt="" width="48" height="48"><span>Claude</span></a></li>
+        <li><a href="https://gemini.google.com" target="_blank" rel="noopener" title="Gemini"><img src="gemini.svg" alt="" width="48" height="48"><span>Gemini</span></a></li>
+        <li><a href="https://chat.deepseek.com" target="_blank" rel="noopener" title="DeepSeek"><img src="deepSeek.svg" alt="" width="48" height="48"><span>DeepSeek</span></a></li>
+        <li><a href="http://192.168.40.149:3000" target="_blank" rel="noopener" title="Local AI"><img src="llm.svg" alt="" width="48" height="48"><span>Local AI</span></a></li>
+      </ul>
+    </section>
+    <section class="group" style="--n:7">
+      <h2>Google</h2>
+      <ul>
+        <li><a href="https://mail.google.com" target="_blank" rel="noopener" title="Gmail"><img src="gmail.svg" alt="" width="48" height="48"><span>Gmail</span></a></li>
+        <li><a href="https://youtube.com" target="_blank" rel="noopener" title="YouTube"><img src="youtube.svg" alt="" width="48" height="48"><span>YouTube</span></a></li>
+        <li><a href="https://drive.google.com" target="_blank" rel="noopener" title="Drive"><img src="googleDrive.svg" alt="" width="48" height="48"><span>Drive</span></a></li>
+        <li><a href="https://calendar.google.com" target="_blank" rel="noopener" title="Calendar"><img src="googleCalendar.svg" alt="" width="48" height="48"><span>Calendar</span></a></li>
+        <li><a href="https://messages.google.com" target="_blank" rel="noopener" title="Messages"><img src="messages.svg" alt="" width="48" height="48"><span>Messages</span></a></li>
+        <li><a href="https://keep.google.com" target="_blank" rel="noopener" title="Keep"><img src="Keep.svg" alt="" width="48" height="48"><span>Keep</span></a></li>
+        <li><a href="https://www.google.com/android/find" target="_blank" rel="noopener" title="Find Device"><img src="findMyAndroid.svg" alt="" width="48" height="48"><span>Find Device</span></a></li>
+      </ul>
+    </section>
+    <section class="group" style="--n:3">
+      <h2>Proton</h2>
+      <ul>
+        <li><a href="https://mail.proton.me" target="_blank" rel="noopener" title="ProtonMail"><img src="protonMail.svg" alt="" width="48" height="48"><span>Mail</span></a></li>
+        <li><a href="https://drive.proton.me" target="_blank" rel="noopener" title="ProtonDrive"><img src="protonDrive.svg" alt="" width="48" height="48"><span>Drive</span></a></li>
+        <li><a href="https://calendar.proton.me" target="_blank" rel="noopener" title="ProtonCalendar"><img src="protonCalendar.svg" alt="" width="48" height="48"><span>Calendar</span></a></li>
+      </ul>
+    </section>
+    <section class="group" style="--n:3">
+      <h2>Misc</h2>
+      <ul>
+        <li><a href="https://www.cheapshark.com" target="_blank" rel="noopener" title="CheapShark"><img src="cheapShark.svg" alt="" width="48" height="48"><span>CheapShark</span></a></li>
+        <li><a href="https://www.photopea.com" target="_blank" rel="noopener" title="PhotoPea"><img src="photoPea.svg" alt="" width="48" height="48"><span>PhotoPea</span></a></li>
+        <li><a href="https://lemmy.world" target="_blank" rel="noopener" title="Lemmy"><img src="lemmy.svg" alt="" width="48" height="48"><span>Lemmy</span></a></li>
+      </ul>
+    </section>
+  </nav>
 
-        let artStyle = 'classic';
-        try { if (localStorage.getItem('artStyle') === 'redrawn') artStyle = 'redrawn'; } catch (e) {}
-        let ASSETS = ASSET_SETS[artStyle];
-        let lastRender = null; // [temp, desc, isTest] so a style switch can redraw the current scene
+<script type="importmap">{"imports":{"three":"./riverwalk/vendor/three.module.min.js","three/addons/":"./riverwalk/vendor/addons/"}}</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+let scene = null, live = null, trial = {}, wearing = '';
 
-        function updateArtButtons() {
-            document.getElementById('art-classic').classList.toggle('active', artStyle === 'classic');
-            document.getElementById('art-redrawn').classList.toggle('active', artStyle === 'redrawn');
-        }
+/* ---------- what to wear ---------- */
+// Outfits without 3D models yet borrow the closest one. When new models are added, delete their line here.
+const BORROW = { mild: 'chilly', warm: 'chilly', hot: 'chilly' };
+function outfitFor(temp, desc) {
+  if (temp < 35 || /snow|blizzard/i.test(desc)) return 'freezing';
+  if (/rain|drizzle|shower|storm|thunder|hail|sleet|tornado/i.test(desc)) return 'rain';
+  return temp < 60 ? 'chilly' : temp < 70 ? 'mild' : temp < 80 ? 'warm' : 'hot';
+}
+const walkersFor = name => { const o = BORROW[name] || name; return [['him', .44], ['her', -.44]].map(([who, z]) => ({ url: `riverwalk/models/${o}-${who}.glb`, z, gloves: o === 'freezing' })); };
+async function dress(name) {
+  const o = BORROW[name] || name; if (!scene || o === wearing) return; const before = wearing; wearing = o;
+  try { await scene.setWalkers(walkersFor(name)); } catch (e) { if (wearing === o) wearing = before; console.warn('Outfit did not load', e); }
+}
 
-        function setArtStyle(style) {
-            if (!ASSET_SETS[style]) return;
-            artStyle = style;
-            ASSETS = ASSET_SETS[style];
-            try { localStorage.setItem('artStyle', style); } catch (e) {}
-            updateArtButtons();
-            if (lastRender) renderDashboardState(...lastRender);
-        }
-        updateArtButtons();
+/* ---------- time ---------- */
+function shownTime() {
+  const d = new Date(); if (trial.hour != null) { d.setHours(Math.floor(trial.hour), Math.round(trial.hour % 1 * 60), 0, 0); } return d;
+}
+const tick = () => { $('time').textContent = shownTime().toLocaleTimeString([], trial.hour == null ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' }); };
 
-        const canvas = document.getElementById('particle-canvas');
-        const ctx = canvas.getContext('2d');
-        let particles = [];
-        let weatherEntities = []; 
-        let weatherType = 'clear';
-        let isTestingMode = false; 
+/* ---------- put the current state on the page ---------- */
+function show(instant) {
+  const trying = Object.keys(trial).length > 0, base = live || { temp: null, weather: '' };
+  const temp = trial.temp ?? base.temp, desc = trial.weather ?? base.weather;
+  $('temp').textContent = temp == null ? '--°' : temp + '°F';
+  if (desc) $('desc').textContent = desc;
+  if (trying) $('note').textContent = 'Preview, not live'; else if ($('note').textContent.startsWith('Preview')) $('note').textContent = '';
+  for (const b of document.querySelectorAll('#menu [data-kind] button')) { const k = b.parentNode.dataset.kind; b.setAttribute('aria-pressed', String(trial[k] ?? '') === b.dataset[k]); }
+  tick(); if (!scene) return;
+  scene.setDate(trial.hour == null ? null : shownTime()); scene.setWeather(desc || 'Clear', instant); dress(outfitFor(temp ?? 50, desc));
+}
 
-        function resizeCanvas() {
-            const stage = document.getElementById('stage');
-            canvas.width = stage.clientWidth;
-            canvas.height = stage.clientHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
+async function fetchWeather() {
+  try {
+    const r = await fetch('weather.json?t=' + Date.now()); if (!r.ok) throw new Error(r.status);
+    const d = await r.json(); live = { temp: parseInt(d.temp, 10), weather: String(d.weather).trim() };
+    if ($('note').textContent.startsWith('Weather')) $('note').textContent = '';
+  } catch (e) { if (!Object.keys(trial).length) $('note').textContent = live ? 'Weather is not updating' : 'Weather could not load'; }
+}
 
-        class Particle {
-            constructor(type, fromCloud = false) {
-                this.type = type;
-                this.fromCloud = fromCloud;
-                this.reset(true);
-            }
-            reset(isInit = false) {
-                if (this.type === 'debris') {
-                    const tornados = weatherEntities.filter(e => e.type === 'tornado');
-                    if (tornados.length > 0) {
-                        const t = tornados[Math.floor(Math.random() * tornados.length)];
-                        const tWidth = t.w;
-                        this.x = t.x + (tWidth / 2) + (Math.random() * 100 - 50);
-                        this.y = canvas.height + (Math.random() * 50);
-                        this.speed = -(Math.random() * 12 + 4); 
-                        this.wind = Math.random() * 14 - 7; 
-                        this.size = Math.random() * 8 + 3;
-                    } else {
-                        this.y = -100; 
-                    }
-                } else if (this.fromCloud) {
-                    const clouds = weatherEntities.filter(e => e.type === 'cloud');
-                    if (clouds.length > 0) {
-                        const c = clouds[Math.floor(Math.random() * clouds.length)];
-                        const cWidth = c.w;
-                        this.x = c.x + (Math.random() * cWidth);
-                        
-                        const cloudTopPx = Math.max(0, c.top + c.w * 0.3);
-                        const cloudBottomPx = c.top + c.w * 0.55; // underside of the cloud art
+/* ---------- settings ---------- */
+const toggleMenu = open => { $('menu').hidden = !open; $('gear').setAttribute('aria-expanded', open); };
+$('gear').onclick = () => toggleMenu($('menu').hidden);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { toggleMenu(false); $('gear').focus(); } });
+$('menu').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.className === 'live') { trial = {}; toggleMenu(false); show(); return; }
+  const d = b.dataset; if (d.temp) { trial.temp = +d.temp; trial.weather ??= 'Clear'; }
+  if (d.weather) { trial.weather = d.weather; if (d.at) trial.temp = +d.at; } if (d.hour) trial.hour = +d.hour; show();
+};
 
-                        if (isInit) {
-                            this.y = cloudTopPx + (Math.random() * (canvas.height - cloudTopPx));
-                        } else {
-                            this.y = cloudTopPx + (Math.random() * (cloudBottomPx - cloudTopPx)); 
-                        }
-                    } else {
-                        this.x = Math.random() * canvas.width;
-                        if (isInit) {
-                           this.y = Math.random() * canvas.height; 
-                        } else {
-                           this.y = Math.random() * -50 - 20;
-                        }
-                    }
-                } else {
-                     this.x = Math.random() * canvas.width;
-                     if (isInit) {
-                           this.y = Math.random() * canvas.height; 
-                     } else {
-                           this.y = Math.random() * -50 - 20;
-                     }
-                }
-
-                if (this.type !== 'debris') {
-                    this.speed = (this.type === 'snow') ? Math.random() * 2 + 1 : Math.random() * 10 + 8;
-                    this.size = (this.type === 'hail') ? Math.random() * 6 + 4 : Math.random() * 3 + 2;
-                    this.wind = Math.random() * 3 - 1.5;
-                }
-            }
-            update() {
-                this.y += this.speed;
-                this.x += this.wind;
-                
-                if (this.type === 'debris') {
-                    if (this.y < canvas.height - 300) this.reset(); 
-                } else {
-                    if (this.y > canvas.height) this.reset();
-                }
-            }
-            draw() {
-                ctx.beginPath();
-                if (this.type === 'rain') {
-                    ctx.strokeStyle = 'rgba(200, 200, 200, 0.95)';
-                    ctx.lineWidth = 4;
-                    ctx.moveTo(this.x, this.y);
-                    ctx.lineTo(this.x + (this.wind * 2), this.y + 25);
-                    ctx.stroke();
-                } else if (this.type === 'debris') {
-                    ctx.fillStyle = 'rgba(120, 110, 90, 0.9)'; 
-                    ctx.fillRect(this.x, this.y, this.size, this.size);
-                    ctx.strokeStyle = '#000';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(this.x, this.y, this.size, this.size);
-                } else {
-                    ctx.fillStyle = 'rgba(230, 230, 230, 0.95)';
-                    const drawSize = this.type === 'snow' ? this.size * 1.5 : this.size;
-                    ctx.arc(this.x, this.y, drawSize, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#000';
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
-                }
-            }
-        }
-
-        function initParticles(type) {
-            particles = [];
-            
-            if (type === 'debris') {
-                for (let i = 0; i < 150; i++) particles.push(new Particle(type));
-            } else if (['rain', 'snow', 'hail'].includes(type)) {
-                let totalCount = (type === 'rain') ? 500 : (type === 'snow') ? 400 : 250;
-                let generalCount = Math.floor(totalCount * 0.4); 
-                let cloudCount = totalCount - generalCount;
-                
-                for (let i = 0; i < generalCount; i++) particles.push(new Particle(type, false));
-                for (let i = 0; i < cloudCount; i++) particles.push(new Particle(type, true));
-            }
-        }
-            
-
-        function animate() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            weatherEntities.forEach(ent => {
-                ent.x += ent.speed;
-                if (ent.x > canvas.width + 50) {
-                    ent.x = -ent.w - 50;
-                }
-                ent.el.style.transform = `translateX(${ent.x}px)`;
-            });
-
-            if (['rain', 'snow', 'hail', 'debris'].includes(weatherType)) {
-                particles.forEach(p => { p.update(); p.draw(); });
-            }
-            requestAnimationFrame(animate);
-        }
-        animate();
-
-        function updateClock() {
-            const now = new Date();
-            let hours = now.getHours();
-            let minutes = now.getMinutes();
-            let seconds = now.getSeconds();
-            const ampm = hours >= 12 ? 'PM' : 'AM';
-            
-            hours = hours % 12;
-            hours = hours ? hours : 12; 
-            minutes = minutes < 10 ? '0' + minutes : minutes;
-            seconds = seconds < 10 ? '0' + seconds : seconds;
-            
-            document.getElementById('time-display').innerText = hours + ':' + minutes + ':' + seconds + ' ' + ampm;
-        }
-        setInterval(updateClock, 1000);
-        updateClock();
-
-        /* Weather art is sized from the STAGE HEIGHT (not viewport width), so clouds and
-           tornados stay in proportion to the scene on any screen shape.
-             size  = art width as a fraction of stage height
-             yPos  = top edge as a fraction of stage height (clouds)
-           Tornados ignore yPos and stand on the ground. Narrow screens cap the width. */
-        const ENTITY_MAX_WIDTH = { cloud: 0.3, tornado: 0.38 }; // fraction of stage width
-
-        function layoutEntity(ent) {
-            const stageH = canvas.height, stageW = canvas.width;
-            ent.w = Math.round(Math.min(ent.size * stageH, ENTITY_MAX_WIDTH[ent.type] * stageW));
-            ent.top = ent.type === 'tornado'
-                ? Math.round(stageH - ent.w * 0.97)   // funnel tip touches the ground
-                : Math.round(ent.yPos * stageH);
-            ent.el.style.width = ent.w + 'px';
-            ent.el.style.top = ent.top + 'px';
-        }
-
-        function spawnEntity(layer, src, yPos, size, speed, type) {
-            const img = document.createElement('img');
-            img.src = src;
-            img.className = 'floating-overlay';
-            layer.appendChild(img);
-
-            const ent = { el: img, x: 0, yPos, size, speed, type, w: 0, top: 0 };
-            layoutEntity(ent);
-            ent.x = Math.random() * (canvas.width - ent.w * 0.5);
-            img.style.transform = `translateX(${ent.x}px)`;
-            weatherEntities.push(ent);
-        }
-
-        window.addEventListener('resize', () => weatherEntities.forEach(layoutEntity));
-
-        function renderDashboardState(temp, weatherDesc, isTest = false) {
-            lastRender = [temp, weatherDesc, isTest];
-            document.getElementById('temp-display').innerText = temp + (isTest ? '°F (TEST)' : '°F');
-            document.getElementById('desc-display').innerText = weatherDesc;
-
-            let bgFile = '';
-            let charFile = '';
-
-            if (temp >= 80) {
-                bgFile = ASSETS.bgHeatwave;
-                charFile = ASSETS.charHeatwave;
-            } else if (temp >= 70) {
-                bgFile = ASSETS.bgWarm;
-                charFile = ASSETS.charWarm;
-            } else if (temp >= 60) {
-                bgFile = ASSETS.bgMild;
-                charFile = ASSETS.charMild; 
-            } else if (temp >= 35) {
-                bgFile = ASSETS.bgChilly;
-                charFile = ASSETS.charChilly;
-            } else {
-                bgFile = ASSETS.bgFreezing;
-                charFile = ASSETS.charFreezing;
-            }
-
-            document.getElementById('background-layer').style.backgroundImage = `url('${bgFile}')`;
-            document.getElementById('characters').src = charFile;
-
-            const overlayLayer = document.getElementById('weather-overlay-layer');
-            const fogLayer = document.getElementById('fog-layer');
-            overlayLayer.innerHTML = '';
-            fogLayer.style.opacity = '0';
-            weatherEntities = []; 
-            weatherType = 'clear';
-
-            const descStr = weatherDesc.toLowerCase();
-            
-            if (descStr.includes('tornado')) {
-                weatherType = 'debris';
-                spawnEntity(overlayLayer, ASSETS.overlayTornado, 0, 0.62, 2.5, 'tornado');
-                spawnEntity(overlayLayer, ASSETS.overlayTornado, 0, 0.46, 1.8, 'tornado');
-                spawnEntity(overlayLayer, ASSETS.overlayTornado, 0, 0.75, 3.2, 'tornado');
-                initParticles('debris');
-                
-            } else if (descStr.includes('rain')) {
-                weatherType = 'rain';
-                spawnEntity(overlayLayer, ASSETS.overlayRain, -0.08, 0.5, 0.6, 'cloud');
-                spawnEntity(overlayLayer, ASSETS.overlayRain, -0.02, 0.38, 0.4, 'cloud');
-                spawnEntity(overlayLayer, ASSETS.overlayRain, -0.12, 0.6, 0.8, 'cloud');
-                initParticles('rain');
-                
-            } else if (descStr.includes('snow')) {
-                weatherType = 'snow';
-                spawnEntity(overlayLayer, ASSETS.overlaySnow, -0.08, 0.52, 0.5, 'cloud');
-                spawnEntity(overlayLayer, ASSETS.overlaySnow, -0.04, 0.4, 0.3, 'cloud');
-                initParticles('snow');
-                
-            } else if (descStr.includes('hail')) {
-                weatherType = 'hail';
-                spawnEntity(overlayLayer, ASSETS.overlayHail, -0.1, 0.58, 0.7, 'cloud');
-                spawnEntity(overlayLayer, ASSETS.overlayHail, -0.02, 0.42, 0.5, 'cloud');
-                initParticles('hail');
-                
-            } else if (descStr.includes('fog') || descStr.includes('mist')) {
-                fogLayer.style.opacity = '0.7';
-            }
-        }
-
-        async function fetchLiveDashboard() {
-            if (isTestingMode) return; 
-
-            const errorDisplay = document.getElementById('error-display');
-            try {
-                const response = await fetch('weather.json?t=' + new Date().getTime());
-                if (!response.ok) throw new Error('Data Sync Missing');
-                
-                const data = await response.json();
-                if (isTestingMode) return; // a test button was pressed while this fetch was in flight
-                errorDisplay.innerText = '';
-                renderDashboardState(parseInt(data.temp), data.weather, false);
-
-            } catch (err) {
-                errorDisplay.innerText = 'TELGRAPH OFFLINE';
-            }
-        }
-
-        fetchLiveDashboard();
-        setInterval(fetchLiveDashboard, 60000);
-
-        function toggleDebugMenu() {
-            document.getElementById('debug-menu').classList.toggle('open');
-        }
-
-        function forceWeather(temp, desc) {
-            isTestingMode = true; 
-            document.getElementById('error-display').innerText = 'TEST MODE ACTIVE';
-            document.getElementById('error-display').style.color = '#ff8800';
-            document.getElementById('error-display').style.borderTopColor = '#ff8800';
-            renderDashboardState(temp, desc, true);
-        }
-
-        function resumeLiveWeather() {
-            isTestingMode = false;
-            document.getElementById('error-display').style.color = '#cc0000';
-            document.getElementById('error-display').style.borderTopColor = '#cc0000';
-            document.getElementById('error-display').innerText = '';
-            document.getElementById('temp-display').innerText = 'WAITING...';
-            document.getElementById('debug-menu').classList.remove('open');
-            fetchLiveDashboard(); 
-        }
-
-    </script>
+/* ---------- start ---------- */
+const hour = new Date().getHours(); document.documentElement.dataset.sky = hour < 6 || hour > 17 ? 'night' : 'day';
+tick(); setInterval(tick, 1000);
+await fetchWeather(); show();
+setInterval(async () => { await fetchWeather(); show(); }, 60000);
+try {
+  const { createRiverwalk } = await import('./riverwalk/riverwalk.js');
+  const first = outfitFor(live?.temp ?? 50, live?.weather ?? ''); wearing = BORROW[first] || first;
+  scene = await createRiverwalk($('scene'), { walkers: walkersFor(first), reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, onNight: n => { document.documentElement.dataset.sky = n ? 'night' : 'day'; } });
+  show(true); scene.start(); $('scene').classList.add('ready');
+  new IntersectionObserver(([e]) => e.isIntersecting ? scene.start() : scene.stop()).observe($('stage'));
+} catch (e) { console.warn('3D scene unavailable, showing the still picture', e); }
+window.riverwalk = () => scene;
+</script>
 </body>
 </html>
